@@ -115,12 +115,14 @@ class Captcha implements ObserverInterface
             if ($this->_request->getFullActionName() === 'wishlist_index_add') {
                 return;
             }
+            $requestPath = $this->getRequestPath();
             foreach ($this->_helperData->getFormPostPaths() as $item) {
-                if ($item !== '' && strpos($this->_request->getRequestUri(), trim($item, ' ')) !== false) {
+                $itemPath = $this->normalizePath($item);
+                if ($itemPath !== '' && strpos($requestPath, $itemPath) !== false) {
                     $checkResponse = 0;
                     $captcha = $this->_request->getParam('g-recaptcha-response');
                     // case ajax login
-                    if ($item === 'customer/ajax/login' && !empty($captcha) && $this->_request->isAjax()) {
+                    if ($itemPath === 'customer/ajax/login' && !empty($captcha) && $this->_request->isAjax()) {
                         $formData = HelperData::jsonDecode($this->requestInterface->getContent());
                         if (array_key_exists('g-recaptcha-response', $formData)) {
                             $captcha = $formData['g-recaptcha-response'];
@@ -153,15 +155,16 @@ class Captcha implements ObserverInterface
      */
     public function redirectUrlError($message)
     {
-        if (strpos($this->_request->getRequestUri(), 'customer/ajax/login') !== false
-            || strpos($this->_request->getRequestUri(), 'sociallogin/popup/forgot') !== false
+        $requestPath = $this->getRequestPath();
+        if (strpos($requestPath, 'customer/ajax/login') !== false
+            || strpos($requestPath, 'sociallogin/popup/forgot') !== false
         ) {
             return [
                 'errors' => true,
                 'message' => $message
             ];
         }
-        if (strpos($this->_request->getRequestUri(), 'sociallogin/popup/create') !== false) {
+        if (strpos($requestPath, 'sociallogin/popup/create') !== false) {
             return [
                 'success' > false,
                 'message' => $message
@@ -172,5 +175,23 @@ class Captcha implements ObserverInterface
         $this->messageManager->addErrorMessage($message);
         $this->_actionFlag->set('', Action::FLAG_NO_DISPATCH, true);
         $this->_responseInterface->setRedirect($this->redirect->getRefererUrl());
+    }
+
+    /**
+     * @return string
+     */
+    protected function getRequestPath()
+    {
+        return $this->normalizePath((string) strtok((string) $this->_request->getRequestUri(), '?'));
+    }
+
+    /**
+     * @param string $path
+     *
+     * @return string
+     */
+    protected function normalizePath($path)
+    {
+        return rtrim(strtolower(trim((string) $path)), '/');
     }
 }
