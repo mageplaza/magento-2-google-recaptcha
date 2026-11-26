@@ -195,7 +195,7 @@ if ($block->isCaptchaFrontend()): ?>
                                     checkBox.name = 'mp' + '_recaptcha_' + number;
 
                                     if (self.options.type === 'visible') {
-                                        var actionToolbar = element.querySelector('.actions-toolbar');
+                                        var actionToolbar = element.querySelector('.actions-toolbar') || buttonElement;
                                         if (element.id === 'mpageverify-form') {
                                             var verifyAction = element.querySelector('.mpageverify-verify-action');
                                             verifyAction.before(divCaptcha, checkBox, divError);
