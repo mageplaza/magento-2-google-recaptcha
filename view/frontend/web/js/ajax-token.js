@@ -250,7 +250,9 @@
             theme: this.config.theme,
             callback: function () {
                 Array.prototype.forEach.call(form.querySelectorAll('input[type=password]'), function (input) {
-                    input.dispatchEvent(new Event('change', {bubbles: true}));
+                    if (input.value) {
+                        input.dispatchEvent(new Event('change', {bubbles: true}));
+                    }
                 });
             }
         });

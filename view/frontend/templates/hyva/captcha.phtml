@@ -216,7 +216,9 @@ if ($block->isCaptchaFrontend()): ?>
                                                     var name = element.querySelector('.g-recaptcha').id;
                                                     document.querySelector("input[name='" + name + "']").checked = true;
                                                     element.querySelectorAll('input[type=password]').forEach(function (input) {
-                                                        input.dispatchEvent(new Event('change', {bubbles: true}));
+                                                        if (input.value) {
+                                                            input.dispatchEvent(new Event('change', {bubbles: true}));
+                                                        }
                                                     });
                                                 } else {
                                                     self.stopSubmit = token;
