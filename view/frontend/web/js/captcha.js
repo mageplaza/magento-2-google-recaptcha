@@ -83,8 +83,19 @@ define([
 
             window.recaptchaOnload = function () {
                 //get form active
-                var forms  = self.options.forms,
-                    result = false;
+                var forms   = self.options.forms,
+                    result  = false,
+                    pending = [],
+                    tries   = 0,
+                    checkForms,
+                    renderForm,
+                    fixBadges,
+                    isReady = function (value) {
+                        return value !== ''
+                            && $(value).length > 0
+                            && ($(value).prop("tagName").toLowerCase() === 'form'
+                                || value === '.opc-wrapper.one-step-checkout-wrapper');
+                    };
 
                 if (self.ajaxToken) {
                     setTimeout(function () {
@@ -104,220 +115,238 @@ define([
                                 }
                             }, 100);
 
-                        } else if (element !== ''
-                            && $(element).length > 0
-                            && $(element).prop("tagName").toLowerCase() === 'form') {
+                        } else if (isReady(element)) {
                             self.activeForm.push(element);
                             result = true;
-                        } else if (element === '.opc-wrapper.one-step-checkout-wrapper' && $(element).length > 0) {
-                            self.activeForm.push(element);
-                            result = true;
+                        } else if (element !== '') {
+                            pending.push(element);
                         }
                     });
                 }
-                if (result) {
-                    forms = self.activeForm;
-                    forms.forEach(function (value) {
-                        var element = $(value);
+                renderForm = function (value) {
+                    var element = $(value);
 
-                        //Multi ID
-                        if (element.length > 1) {
-                            element = $(element).filter(':visible').first();
-                        }
+                    //Multi ID
+                    if (element.length > 1) {
+                        element = $(element).filter(':visible').first();
+                    }
 
-                        /**
-                         * Create Widget
-                         */
-                        var buttonElement = element.find('button[type=button]').length > 0 ? element.find('button[type=button]') : element.find('button[type=submit]');
-                        var divCaptcha    = $('<div class="g-recaptcha"></div>');
-                        var divAction     = $('.actions-toolbar');
-                        var divError      = $('<div class="g-recaptcha-error"></div>');
-                        var checkBox      = $('<input type="checkbox" style="visibility: hidden" data-validate="{required:false}" class="mage-error">');
+                    /**
+                     * Create Widget
+                     */
+                    var buttonElement = element.find('button[type=button]').length > 0 ? element.find('button[type=button]') : element.find('button[type=submit]');
+                    var divCaptcha    = $('<div class="g-recaptcha"></div>');
+                    var divAction     = $('.actions-toolbar');
+                    var divError      = $('<div class="g-recaptcha-error"></div>');
+                    var checkBox      = $('<input type="checkbox" style="visibility: hidden" data-validate="{required:false}" class="mage-error">');
 
-                        divError.text($t('You need select captcha')).attr('style', 'display:none;color:red');
-                        divCaptcha.attr('id', 'mp' + '_recaptcha_' + number);
-                        checkBox.attr('name', 'mp' + '_recaptcha_' + number);
+                    divError.text($t('You need select captcha')).attr('style', 'display:none;color:red');
+                    divCaptcha.attr('id', 'mp' + '_recaptcha_' + number);
+                    checkBox.attr('name', 'mp' + '_recaptcha_' + number);
 
 
-                        if (self.options.type === 'visible') {
-                            if (element.attr('id') === 'mpageverify-form') {
-                                element.find('.mpageverify-verify-action').before(divCaptcha).before(checkBox).before(divError);
-                            } else {
-                                element.find(divAction).first().before(divCaptcha).before(divError);
-                            }
-                            element.find(divAction).first().before(checkBox);
+                    if (self.options.type === 'visible') {
+                        if (element.attr('id') === 'mpageverify-form') {
+                            element.find('.mpageverify-verify-action').before(divCaptcha).before(checkBox).before(divError);
                         } else {
-                            element.append(divCaptcha);
+                            element.find(divAction).first().before(divCaptcha).before(divError);
                         }
+                        element.find(divAction).first().before(checkBox);
+                    } else {
+                        element.append(divCaptcha);
+                    }
 
-                        var target     = 'mp' + '_recaptcha_' + number,
-                            parameters = {
-                                'sitekey': self.options.key,
-                                'size': 'invisible',
-                                'callback': function (token) {
-                                    if (token) {
-                                        if (self.options.type === 'visible') {
-                                            var name = element.find('.g-recaptcha').attr('id');
-
-                                            $("input[name='" + name + "']").prop('checked', true);
-                                        } else {
-                                            self.stopSubmit = token;
-
-                                            if (value === '#social-form-login'
-                                                || value === '#social-form-create'
-                                                || value === '#social-form-password-forget'
-                                                || value === '.popup-authentication #login-form.form.form-login'
-                                                || value === '.opc-wrapper.one-step-checkout-wrapper'
-                                                || (value === '#review-form' && self.options.type === 'invisible')
-                                            ) {
-                                                buttonElement.trigger('click');
-                                            } else {
-                                                element.submit();
-                                            }
-                                        }
-                                    } else {
-                                        grecaptcha.reset(resetForm);
-                                        resetForm = 0;
-                                    }
-                                },
-                                'expired-callback': function () {
+                    var target     = 'mp' + '_recaptcha_' + number,
+                        parameters = {
+                            'sitekey': self.options.key,
+                            'size': 'invisible',
+                            'callback': function (token) {
+                                if (token) {
                                     if (self.options.type === 'visible') {
                                         var name = element.find('.g-recaptcha').attr('id');
 
-                                        $("input[name='" + name + "']").prop('checked', false);
+                                        $("input[name='" + name + "']").prop('checked', true);
+                                    } else {
+                                        self.stopSubmit = token;
+
+                                        if (value === '#social-form-login'
+                                            || value === '#social-form-create'
+                                            || value === '#social-form-password-forget'
+                                            || value === '.popup-authentication #login-form.form.form-login'
+                                            || value === '.opc-wrapper.one-step-checkout-wrapper'
+                                            || (value === '#review-form' && self.options.type === 'invisible')
+                                        ) {
+                                            buttonElement.trigger('click');
+                                        } else {
+                                            element.submit();
+                                        }
                                     }
-                                },
-                                'theme': self.options.theme,
-                                'badge': self.options.position,
-                                'hl': self.options.language
-                            };
+                                } else {
+                                    grecaptcha.reset(resetForm);
+                                    resetForm = 0;
+                                }
+                            },
+                            'expired-callback': function () {
+                                if (self.options.type === 'visible') {
+                                    var name = element.find('.g-recaptcha').attr('id');
 
-                        if (self.options.type === 'visible') {
-                            parameters.size = self.options.size;
-                        }
-                        widgetIDCaptcha                   = grecaptcha.render(target, parameters);
-                        self.captchaForm[widgetIDCaptcha] = target;
-                        number++;
+                                    $("input[name='" + name + "']").prop('checked', false);
+                                }
+                            },
+                            'theme': self.options.theme,
+                            'badge': self.options.position,
+                            'hl': self.options.language
+                        };
 
-                        /**
-                         * Check form submit
-                         */
-                        if (self.options.type !== 'visible') {
-                            if (value === '#social-form-login'
-                                || value === '#social-form-create'
-                                || value === '#social-form-password-forget'
-                                || value === '.popup-authentication #login-form.form.form-login'
-                                || value === '.opc-wrapper.one-step-checkout-wrapper'
-                                || (value === '#review-form' && self.options.type === 'invisible')
-                            ) {
-                                if (value === '.opc-wrapper.one-step-checkout-wrapper') {
-                                    $('button.checkout').on('click', function (event) {
-                                        if (!self.stopSubmit) {
-                                            $.each(self.captchaForm, function (form, value) {
-                                                if (element.find('#' + value).length > 0) {
-                                                    grecaptcha.reset(form);
-                                                    grecaptcha.execute(form);
-                                                    resetForm = form;
-                                                    event.preventDefault(event);
-                                                    event.stopImmediatePropagation();
+                    if (self.options.type === 'visible') {
+                        parameters.size = self.options.size;
+                    }
+                    widgetIDCaptcha                   = grecaptcha.render(target, parameters);
+                    self.captchaForm[widgetIDCaptcha] = target;
+                    number++;
 
-                                                    return false;
-                                                }
-                                            });
+                    /**
+                     * Check form submit
+                     */
+                    if (self.options.type !== 'visible') {
+                        if (value === '#social-form-login'
+                            || value === '#social-form-create'
+                            || value === '#social-form-password-forget'
+                            || value === '.popup-authentication #login-form.form.form-login'
+                            || value === '.opc-wrapper.one-step-checkout-wrapper'
+                            || (value === '#review-form' && self.options.type === 'invisible')
+                        ) {
+                            if (value === '.opc-wrapper.one-step-checkout-wrapper') {
+                                $('button.checkout').on('click', function (event) {
+                                    if (!self.stopSubmit) {
+                                        $.each(self.captchaForm, function (form, value) {
+                                            if (element.find('#' + value).length > 0) {
+                                                grecaptcha.reset(form);
+                                                grecaptcha.execute(form);
+                                                resetForm = form;
+                                                event.preventDefault(event);
+                                                event.stopImmediatePropagation();
+
+                                                return false;
+                                            }
+                                        });
+                                    }
+                                });
+                            }
+                            buttonElement.on('click', function (event) {
+                                if (!(element.validation() && element.validation('isValid'))) {
+                                    return;
+                                }
+
+                                if (!self.stopSubmit) {
+                                    $.each(self.captchaForm, function (form, value) {
+                                        if (element.find('#' + value).length > 0) {
+                                            grecaptcha.reset(form);
+                                            grecaptcha.execute(form);
+                                            resetForm = form;
+                                            event.preventDefault(event);
+                                            event.stopImmediatePropagation();
+
+                                            return false;
                                         }
                                     });
                                 }
-                                buttonElement.on('click', function (event) {
-                                    if (!(element.validation() && element.validation('isValid'))) {
-                                        return;
-                                    }
+                            });
 
-                                    if (!self.stopSubmit) {
-                                        $.each(self.captchaForm, function (form, value) {
-                                            if (element.find('#' + value).length > 0) {
-                                                grecaptcha.reset(form);
-                                                grecaptcha.execute(form);
-                                                resetForm = form;
-                                                event.preventDefault(event);
-                                                event.stopImmediatePropagation();
+                            sortEvent = $._data(buttonElement[0], 'events').click;
+                            sortEvent.unshift(sortEvent.pop());
 
-                                                return false;
-                                            }
-                                        });
-                                    }
-                                });
-
-                                sortEvent = $._data(buttonElement[0], 'events').click;
-                                sortEvent.unshift(sortEvent.pop());
-
-                            } else {
-                                element.submit(function (event) {
-                                    if (!self.stopSubmit) {
-                                        $.each(self.captchaForm, function (form, value) {
-                                            if (element.find('#' + value).length > 0) {
-                                                grecaptcha.reset(form);
-                                                grecaptcha.execute(form);
-                                                resetForm = form;
-                                                event.preventDefault(event);
-                                                event.stopImmediatePropagation();
-
-                                                return false;
-                                            }
-                                        });
-                                    }
-                                });
-                                sortEvent = $._data(element[0], 'events').submit;
-                                sortEvent.unshift(sortEvent.pop());
-                            }
                         } else {
-                            if (value === '#social-form-login'
-                                || value === '#social-form-create'
-                                || value === '#social-form-password-forget'
-                                || value === '.popup-authentication #login-form.form.form-login'
-                            ) {
-                                buttonElement.on('click', function (event) {
-                                    var name  = element.find('.g-recaptcha').attr('id');
-                                    var check = $("input[name='" + name + "']").prop('checked');
+                            element.submit(function (event) {
+                                if (!self.stopSubmit) {
+                                    $.each(self.captchaForm, function (form, value) {
+                                        if (element.find('#' + value).length > 0) {
+                                            grecaptcha.reset(form);
+                                            grecaptcha.execute(form);
+                                            resetForm = form;
+                                            event.preventDefault(event);
+                                            event.stopImmediatePropagation();
 
-                                    if (!(element.validation() && element.validation('isValid')) && check === false) {
-                                        $.each(self.captchaForm, function (form, value) {
-                                            if (element.find('#' + value).length > 0) {
-                                                self.showMessage(divError, 5000);
-                                                grecaptcha.reset(form);
-                                                event.preventDefault(event);
-                                                event.stopImmediatePropagation();
-                                            }
-                                        });
-                                    }
-                                });
-                            } else {
-                                element.submit(function (event) {
-                                    var name  = element.find('.g-recaptcha').attr('id'),
-                                        buttonSubmit = element.find('button.submit');
-                                    var check = $("input[name='" + name + "']").prop('checked');
-
-                                    if (check === false) {
-                                        $.each(self.captchaForm, function (form, value) {
-                                            if (element.find('#' + value).length > 0) {
-                                                self.showMessage(divError, 5000);
-                                                buttonSubmit.removeAttr('disabled');
-                                                grecaptcha.reset(form);
-                                                event.preventDefault(event);
-                                                event.stopImmediatePropagation();
-                                            }
-                                        });
-                                    }
-                                });
-                            }
+                                            return false;
+                                        }
+                                    });
+                                }
+                            });
+                            sortEvent = $._data(element[0], 'events').submit;
+                            sortEvent.unshift(sortEvent.pop());
                         }
-                    });
+                    } else {
+                        if (value === '#social-form-login'
+                            || value === '#social-form-create'
+                            || value === '#social-form-password-forget'
+                            || value === '.popup-authentication #login-form.form.form-login'
+                        ) {
+                            buttonElement.on('click', function (event) {
+                                var name  = element.find('.g-recaptcha').attr('id');
+                                var check = $("input[name='" + name + "']").prop('checked');
 
+                                if (!(element.validation() && element.validation('isValid')) && check === false) {
+                                    $.each(self.captchaForm, function (form, value) {
+                                        if (element.find('#' + value).length > 0) {
+                                            self.showMessage(divError, 5000);
+                                            grecaptcha.reset(form);
+                                            event.preventDefault(event);
+                                            event.stopImmediatePropagation();
+                                        }
+                                    });
+                                }
+                            });
+                        } else {
+                            element.submit(function (event) {
+                                var name  = element.find('.g-recaptcha').attr('id'),
+                                    buttonSubmit = element.find('button.submit');
+                                var check = $("input[name='" + name + "']").prop('checked');
+
+                                if (check === false) {
+                                    $.each(self.captchaForm, function (form, value) {
+                                        if (element.find('#' + value).length > 0) {
+                                            self.showMessage(divError, 5000);
+                                            buttonSubmit.removeAttr('disabled');
+                                            grecaptcha.reset(form);
+                                            event.preventDefault(event);
+                                            event.stopImmediatePropagation();
+                                        }
+                                    });
+                                }
+                            });
+                        }
+                    }
+                };
+                fixBadges = function () {
                     for (var i = 1; i < number; i++){
                         var badge = $('#mp_recaptcha_' + i + ' .grecaptcha-badge');
 
                         badge.removeAttr("style");
                         badge.attr("style", $('#mp_recaptcha_0 .grecaptcha-badge').attr("style"));
                     }
+                };
+                if (result) {
+                    self.activeForm.forEach(renderForm);
+                    fixBadges();
+                }
+                if (pending.length) {
+                    checkForms = setInterval(function () {
+                        pending = pending.filter(function (value) {
+                            if (!isReady(value)) {
+                                return true;
+                            }
+                            if (!$(value).find('.g-recaptcha').length) {
+                                self.activeForm.push(value);
+                                renderForm(value);
+                                fixBadges();
+                            }
+
+                            return false;
+                        });
+                        if (!pending.length || ++tries >= 100) {
+                            clearInterval(checkForms);
+                        }
+                    }, 300);
                 }
             };
             require(['//www.google.com/recaptcha/api.js?onload=recaptchaOnload&render=explicit']);
