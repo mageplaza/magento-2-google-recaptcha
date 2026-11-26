@@ -215,6 +215,9 @@ if ($block->isCaptchaFrontend()): ?>
                                                 if (self.options.type === 'visible') {
                                                     var name = element.querySelector('.g-recaptcha').id;
                                                     document.querySelector("input[name='" + name + "']").checked = true;
+                                                    element.querySelectorAll('input[type=password]').forEach(function (input) {
+                                                        input.dispatchEvent(new Event('change', {bubbles: true}));
+                                                    });
                                                 } else {
                                                     self.stopSubmit = token;
                                                     if (['#social-form-login', '#social-form-create', '#social-form-password-forget', '.popup-authentication #login-form.form.form-login', '.opc-wrapper.one-step-checkout-wrapper', '#review-form'].includes(value)) {
