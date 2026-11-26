@@ -20,8 +20,9 @@
 
 define([
     'jquery',
-    'mage/translate'
-], function ($,$t) {
+    'mage/translate',
+    'Mageplaza_GoogleRecaptcha/js/ajax-token'
+], function ($,$t, AjaxToken) {
     'use strict';
 
     $.widget('mageplaza.captcha', {
@@ -31,11 +32,13 @@ define([
             position: "inline",
             theme: "light",
             forms: [],
+            ajaxPaths: [],
             type: ""
         },
         captchaForm: [],
         activeForm: [],
         stopSubmit: false,
+        ajaxToken: null,
 
         /**
          * This method constructs a new widget.
@@ -44,6 +47,18 @@ define([
         _create: function () {
             var self = this,
                 stop = 0;
+
+            if (this.options.ajaxPaths && this.options.ajaxPaths.length) {
+                this.ajaxToken = new AjaxToken($.extend({}, this.options, {
+                    paths: this.options.ajaxPaths,
+                    widgetIdOf: function (target) {
+                        var id = self.captchaForm.indexOf(target);
+
+                        return id === -1 ? null : id;
+                    }
+                }));
+                this.ajaxToken.wrapJquery($);
+            }
 
             $(function () {
                 var ID = setInterval(function () {
@@ -70,6 +85,10 @@ define([
                 //get form active
                 var forms  = self.options.forms,
                     result = false;
+
+                if (self.ajaxToken) {
+                    self.ajaxToken.ready();
+                }
 
                 if (forms && forms.length > 0) {
                     forms.forEach(function (element) {

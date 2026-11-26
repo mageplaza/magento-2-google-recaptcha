@@ -80,6 +80,7 @@ if ($block->isCaptchaFrontend()): ?>
                     "position": "<?= /* @noEscape */ $block->getPositionFrontend() ?>",
                     "theme": "<?= /* @noEscape */ $block->getThemeFrontend() ?>",
                     "forms": <?= /* @noEscape */ $block->getForms() ?>,
+                    "ajaxPaths": <?= /* @noEscape */ $block->getAjaxPaths() ?>,
                     "type": "<?= /* @noEscape */ $recaptchaType ?>",
                     "size": "<?= /* @noEscape */ $block->getSize() ?>"
                 }

@@ -26,7 +26,6 @@ namespace Mageplaza\GoogleRecaptcha\Test\Unit\Observer;
 use Magento\Framework\App\Action\Action;
 use Magento\Framework\App\ActionFlag;
 use Magento\Framework\App\Request\Http;
-use Magento\Framework\App\RequestInterface;
 use Magento\Framework\App\Response\Http as HttpResponse;
 use Magento\Framework\App\Response\RedirectInterface;
 use Magento\Framework\Event\Observer;
@@ -74,8 +73,7 @@ class CaptchaTest extends TestCase
             $this->messageManagerMock,
             $this->actionFlagMock,
             $this->responseMock,
-            $this->createMock(RedirectInterface::class),
-            $this->createMock(RequestInterface::class)
+            $this->createMock(RedirectInterface::class)
         );
     }
 
@@ -110,6 +108,31 @@ class CaptchaTest extends TestCase
         $this->requestMock->method('getFullActionName')->willReturn('catalog_product_view');
         $this->requestMock->method('getParam')->willReturn(null);
         $this->actionFlagMock->expects($this->never())->method('set');
+
+        $this->observer->execute(new Observer());
+    }
+
+    public function testSocialPopupFailureStopsDispatchWithJson()
+    {
+        $this->helperMock->method('getFormPostPaths')->willReturn(['sociallogin/popup/create/']);
+        $this->requestMock->method('getRequestUri')->willReturn('/sociallogin/popup/create/');
+        $this->requestMock->method('getFullActionName')->willReturn('sociallogin_popup_create');
+        $this->requestMock->method('getParam')->willReturn(null);
+        $this->actionFlagMock->expects($this->once())->method('set')->with('', Action::FLAG_NO_DISPATCH, true);
+        $this->responseMock->expects($this->once())->method('representJson');
+
+        $this->observer->execute(new Observer());
+    }
+
+    public function testAjaxLoginWithoutTokenStopsDispatchWithJson()
+    {
+        $this->helperMock->method('getFormPostPaths')->willReturn(['customer/ajax/login']);
+        $this->requestMock->method('getRequestUri')->willReturn('/customer/ajax/login');
+        $this->requestMock->method('getFullActionName')->willReturn('customer_ajax_login');
+        $this->requestMock->method('getParam')->willReturn(null);
+        $this->helperMock->expects($this->never())->method('verifyResponse');
+        $this->actionFlagMock->expects($this->once())->method('set')->with('', Action::FLAG_NO_DISPATCH, true);
+        $this->responseMock->expects($this->once())->method('representJson');
 
         $this->observer->execute(new Observer());
     }
