@@ -332,7 +332,7 @@ define([
                 sortEvent,
                 resetForm = 0;
 
-            if (result) {
+            if (result && !$(value).find('.g-recaptcha').length) {
                 var element = $(value);
 
                 /**

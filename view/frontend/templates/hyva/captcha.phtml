@@ -329,7 +329,7 @@ if ($block->isCaptchaFrontend()): ?>
 
                     if (result) {
                         var element = document.querySelector(value);
-                        if (!element) return;
+                        if (!element || element.querySelector('.g-recaptcha')) return;
 
                         /**
                          * Create Widget
