@@ -87,7 +87,9 @@ define([
                     result = false;
 
                 if (self.ajaxToken) {
-                    self.ajaxToken.ready();
+                    setTimeout(function () {
+                        self.ajaxToken.ready();
+                    }, 0);
                 }
 
                 if (forms && forms.length > 0) {

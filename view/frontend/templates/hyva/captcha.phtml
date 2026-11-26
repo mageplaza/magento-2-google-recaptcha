@@ -141,7 +141,9 @@ if ($block->isCaptchaFrontend()): ?>
                             result = false;
 
                         if (mpCaptchaAjaxToken) {
-                            mpCaptchaAjaxToken.ready();
+                            setTimeout(function () {
+                                mpCaptchaAjaxToken.ready();
+                            }, 0);
                         }
 
                         if (forms && forms.length > 0) {
