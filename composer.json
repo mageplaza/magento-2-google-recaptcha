@@ -2,7 +2,7 @@
   "name": "mageplaza/module-google-recaptcha",
   "description": "Magento 2 Google Recaptcha Extension",
   "require": {
-    "mageplaza/module-core": "^1.5.14",
+    "mageplaza/module-core": "^1.6.2",
     "google/recaptcha": "^1.2"
   },
   "type": "magento2-module",
