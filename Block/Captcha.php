@@ -92,69 +92,49 @@ class Captcha extends Template
      */
     public function getForms()
     {
-        $useLogin = false;
-        $ageVerification = false;
+        $useLogin          = false;
+        $ageVerification   = false;
+        $isHyva            = $this->_helperData->checkHyvaTheme();
+        $isVisible         = $this->_helperData->getRecaptchaType() === 'visible';
         $this->_dataFormId = $this->_helperData->getFormsFrontend();
+        $isHaveSocialForm  = (bool) array_intersect(
+            [Forms::TYPE_SOCIAl_KEY, Forms::TYPE_LOGIN, Forms::TYPE_CREATE, Forms::TYPE_FORGOT],
+            $this->_dataFormId
+        );
 
-        if ($this->_helperData->checkHyvaTheme()) {
-            foreach ($this->_dataFormId as $item) {
-                switch ($item) {
-                    case $this->actionName[0]:
-                        $this->_dataFormId[] = 'form#customer-login-form';
-                        break;
-                    case $this->actionName[1]:
-                        $this->_dataFormId[] = 'form#accountcreate';
-                        break;
-                    case $this->actionName[2]:
-                        $this->_dataFormId[] = 'form#user_forgotpassword';
-                        break;
-                    case $this->actionName[3]:
-                        $this->_dataFormId[] = 'form#contact';
-                        break;
-                    case $this->actionName[4]:
-                        $this->_dataFormId[] = 'form#review_form';
-                        break;
-                    case $this->actionName[5]:
-                        $this->_dataFormId[] = 'form#form-validate';
-                        break;
-                    default:
-                        break;
-                }
+        foreach ($this->_dataFormId as $item => $value) {
+            switch ($value) {
+                case Forms::TYPE_LOGIN:
+                    $actionName = $this->actionName[0];
+                    $useLogin   = true;
+                    break;
+                case Forms::TYPE_CREATE:
+                    $actionName = $this->actionName[1];
+                    break;
+                case Forms::TYPE_FORGOT:
+                    $actionName = $this->actionName[2];
+                    break;
+                case Forms::TYPE_CONTACT:
+                    $actionName = $this->actionName[3];
+                    break;
+                case Forms::TYPE_PRODUCTREVIEW:
+                    $actionName = $this->actionName[4];
+                    break;
+                case Forms::TYPE_EDITACCOUNT:
+                    $actionName = $this->actionName[5];
+                    break;
+                default:
+                    $ageVerification = true;
+                    $actionName      = '';
             }
-        } else {
-            foreach ($this->_dataFormId as $item => $value) {
-                switch ($value) {
-                    case Forms::TYPE_LOGIN:
-                        $actionName = $this->actionName[0];
-                        $useLogin = true;
-                        break;
-                    case Forms::TYPE_CREATE:
-                        $actionName = $this->actionName[1];
-                        break;
-                    case Forms::TYPE_FORGOT:
-                        $actionName = $this->actionName[2];
-                        break;
-                    case Forms::TYPE_CONTACT:
-                        $actionName = $this->actionName[3];
-                        break;
-                    case Forms::TYPE_PRODUCTREVIEW:
-                        $actionName = $this->actionName[4];
-                        break;
-                    case Forms::TYPE_EDITACCOUNT:
-                        $actionName = $this->actionName[5];
-                        break;
-                    default:
-                        $ageVerification = true;
-                        $actionName = '';
-                }
-                $this->unsetDataFromId($item, $actionName);
+            if ($isHyva && isset(Forms::TYPE_HYVA[$value])) {
+                $this->_dataFormId[$item] = Forms::TYPE_HYVA[$value];
             }
+            $this->unsetDataFromId($item, $actionName);
         }
 
-        if ($useLogin) {
-            if (!$this->_helperData->allowGuestCheckout()) {
-                $this->_dataFormId[] = Forms::TYPE_FORMSEXTENDED[0];
-            }
+        if ($useLogin && $isVisible) {
+            $this->_dataFormId[] = $isHyva ? Forms::TYPE_HYVA_POPUP : Forms::TYPE_FORMSEXTENDED[0];
         }
 
         if ($this->isAgeVerificationEnabled() && $ageVerification) {
@@ -169,15 +149,18 @@ class Captcha extends Template
         if ($actionName === $this->actionName[7]) {
             $this->_dataFormId[] = '#form-validate.form-create-account';
         }
-        if ($actionName === $this->actionName[8]) {
+        if ($actionName === $this->actionName[8] && $isVisible) {
             $this->_dataFormId[] = Forms::TYPE_FORMSEXTENDED[1];
+            $this->_dataFormId[] = Forms::TYPE_FORMSEXTENDED[3];
         }
         $data = array_merge(
             $this->_helperData->getCssSelectors(),
-            $this->_dataFormId
+            array_values($this->_dataFormId)
         );
-        if ($this->_helperData->isModuleOutputEnabled('Mageplaza_SocialLogin')
-            && $isHaveSocialForm) {
+        if ($isVisible
+            && $isHaveSocialForm
+            && $this->_helperData->isModuleOutputEnabled('Mageplaza_SocialLogin')
+        ) {
             $data = array_merge(
                 $data,
                 Forms::TYPE_SOCIAl
@@ -185,6 +168,14 @@ class Captcha extends Template
         }
 
         return AbstractData::jsonEncode($data);
+    }
+
+    /**
+     * @return string
+     */
+    public function getAjaxPaths()
+    {
+        return AbstractData::jsonEncode($this->_helperData->getAjaxFormPaths());
     }
 
     /**

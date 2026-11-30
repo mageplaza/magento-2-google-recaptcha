@@ -261,12 +261,31 @@ class Data extends CoreHelper
                 $data[] = $value;
             }
         }
+        $data   = array_merge($data, $this->getAjaxFormPaths($storeId));
         $custom = explode("\n", str_replace("\r", '', $this->getConfigFrontend('custom/paths', $storeId) ?: ''));
         if (!$custom) {
             return $data;
         }
 
         return array_merge($data, $custom);
+    }
+
+    /**
+     * @param null $storeId
+     *
+     * @return array
+     */
+    public function getAjaxFormPaths($storeId = null)
+    {
+        $forms = $this->getFormsFrontend($storeId);
+        $paths = [];
+        foreach ($this->_formPaths->ajaxForms() as $path => $types) {
+            if (array_intersect($types, $forms)) {
+                $paths[] = $path;
+            }
+        }
+
+        return $paths;
     }
 
     /**

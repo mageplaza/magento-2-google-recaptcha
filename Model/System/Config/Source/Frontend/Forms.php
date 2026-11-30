@@ -42,8 +42,18 @@ class Forms implements ArrayInterface
     const TYPE_FORMSEXTENDED   = [
         '.popup-authentication .form.form-login',
         '.checkout-index-index form[data-role=login]',
-        '.onestepcheckout-index-index .form.form-login'
+        '.onestepcheckout-index-index .form.form-login',
+        '.checkout-index-index form[data-role=email-with-possible-login]'
     ];
+    const TYPE_HYVA            = [
+        self::TYPE_LOGIN         => 'form#customer-login-form',
+        self::TYPE_CREATE        => 'form#accountcreate',
+        self::TYPE_FORGOT        => 'form#user_forgotpassword',
+        self::TYPE_CONTACT       => 'form#contact',
+        self::TYPE_PRODUCTREVIEW => 'form#review_form',
+        self::TYPE_EDITACCOUNT   => 'form#form-validate'
+    ];
+    const TYPE_HYVA_POPUP      = '#authentication-popup form#login-form';
 
     /**
      * @var Manager
@@ -115,6 +125,20 @@ class Forms implements ArrayInterface
         ];
         if ($this->checkModuleEnable('Mageplaza_AgeVerification')) {
             $forms = array_merge($forms, [self::TYPE_AGEVERIFICATION => '']);
+        }
+
+        return $forms;
+    }
+
+    /**
+     * @return array
+     */
+    public function ajaxForms()
+    {
+        $forms = ['customer/ajax/login' => [self::TYPE_LOGIN, self::TYPE_SOCIAl_KEY]];
+        if ($this->checkModuleEnable('Mageplaza_SocialLogin')) {
+            $forms['sociallogin/popup/create'] = [self::TYPE_CREATE, self::TYPE_SOCIAl_KEY];
+            $forms['sociallogin/popup/forgot'] = [self::TYPE_FORGOT, self::TYPE_SOCIAl_KEY];
         }
 
         return $forms;

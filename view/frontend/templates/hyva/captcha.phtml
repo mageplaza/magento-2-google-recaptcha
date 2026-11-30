@@ -73,7 +73,10 @@ if ($block->isCaptchaFrontend()): ?>
         }
     </style>
     <div x-data="initCaptcha()"></div>
+    <script src="<?= $block->escapeUrl($block->getViewFileUrl('Mageplaza_GoogleRecaptcha::js/ajax-token.js')) ?>"></script>
     <script>
+        var mpCaptchaAjaxToken = null;
+
         function initCaptcha () {
             return {
                 options: {
@@ -82,6 +85,7 @@ if ($block->isCaptchaFrontend()): ?>
                     position : '<?= /* @noEscape */ $block->getPositionFrontend() ?>',
                     theme: '<?= /* @noEscape */ $block->getThemeFrontend() ?>',
                     forms: '<?= /* @noEscape */ $block->getForms() ?>',
+                    ajaxPaths: '<?= /* @noEscape */ $block->getAjaxPaths() ?>',
                     type: '<?= /* @noEscape */ $recaptchaType ?>',
                     size: '<?= /* @noEscape */ $block->getSize() ?>'
                 },
@@ -91,17 +95,35 @@ if ($block->isCaptchaFrontend()): ?>
 
                 init: function () {
                     let self = this,
-                        stop = 0;
+                        stop = 0,
+                        ajaxPaths = JSON.parse(self.options.ajaxPaths || "[]"),
+                        start = function () {
+                            let ID = setInterval(function () {
+                                if (stop === 0) {
+                                    stop++;
+                                    self.createCaptcha();
+                                }
+                                clearInterval(ID);
+                            }, 1500);
+                        };
 
-                    document.addEventListener("DOMContentLoaded", function () {
-                        let ID = setInterval(function () {
-                            if (stop === 0) {
-                                stop++;
-                                self.createCaptcha();
+                    if (ajaxPaths.length && !mpCaptchaAjaxToken) {
+                        mpCaptchaAjaxToken = new MpGoogleRecaptchaAjaxToken(Object.assign({}, self.options, {
+                            paths: ajaxPaths,
+                            widgetIdOf: function (target) {
+                                let id = self.captchaForm.indexOf(target);
+
+                                return id === -1 ? null : id;
                             }
-                            clearInterval(ID);
-                        }, 1500);
-                    });
+                        }));
+                        mpCaptchaAjaxToken.wrapFetch();
+                    }
+
+                    if (document.readyState === 'loading') {
+                        document.addEventListener("DOMContentLoaded", start);
+                    } else {
+                        start();
+                    }
 
                 },
                 /**
@@ -117,6 +139,12 @@ if ($block->isCaptchaFrontend()): ?>
                         var forms = JSON.parse(self.options.forms || "[]"),
 
                             result = false;
+
+                        if (mpCaptchaAjaxToken) {
+                            setTimeout(function () {
+                                mpCaptchaAjaxToken.ready();
+                            }, 0);
+                        }
 
                         if (forms && forms.length > 0) {
                             forms.forEach(function (element) {
@@ -149,7 +177,7 @@ if ($block->isCaptchaFrontend()): ?>
                                     var element = document.querySelector(value);
                                     if (!element) return;
 
-                                    var buttonElement = element.querySelector('button[type=button]') || element.querySelector('button[type=submit]');
+                                    var buttonElement = element.querySelector('button[type=submit]') || element.querySelector('button[type=button]');
 
                                     var divCaptcha = document.createElement('div');
                                     divCaptcha.className = "g-recaptcha";
@@ -169,7 +197,7 @@ if ($block->isCaptchaFrontend()): ?>
                                     checkBox.name = 'mp' + '_recaptcha_' + number;
 
                                     if (self.options.type === 'visible') {
-                                        var actionToolbar = element.querySelector('.actions-toolbar');
+                                        var actionToolbar = element.querySelector('.actions-toolbar') || buttonElement;
                                         if (element.id === 'mpageverify-form') {
                                             var verifyAction = element.querySelector('.mpageverify-verify-action');
                                             verifyAction.before(divCaptcha, checkBox, divError);
@@ -189,6 +217,11 @@ if ($block->isCaptchaFrontend()): ?>
                                                 if (self.options.type === 'visible') {
                                                     var name = element.querySelector('.g-recaptcha').id;
                                                     document.querySelector("input[name='" + name + "']").checked = true;
+                                                    element.querySelectorAll('input[type=password]').forEach(function (input) {
+                                                        if (input.value) {
+                                                            input.dispatchEvent(new Event('change', {bubbles: true}));
+                                                        }
+                                                    });
                                                 } else {
                                                     self.stopSubmit = token;
                                                     if (['#social-form-login', '#social-form-create', '#social-form-password-forget', '.popup-authentication #login-form.form.form-login', '.opc-wrapper.one-step-checkout-wrapper', '#review-form'].includes(value)) {
@@ -222,6 +255,20 @@ if ($block->isCaptchaFrontend()): ?>
                                     number++;
 
                                     if (self.options.type !== 'visible') {
+                                        document.addEventListener('submit', function (event) {
+                                            if (event.target !== element || self.stopSubmit) {
+                                                return;
+                                            }
+                                            Object.entries(self.captchaForm).forEach(([form, value]) => {
+                                                if (element.querySelector('#' + value)) {
+                                                    grecaptcha.reset(form);
+                                                    grecaptcha.execute(form);
+                                                    resetForm = form;
+                                                    event.preventDefault();
+                                                    event.stopImmediatePropagation();
+                                                }
+                                            });
+                                        }, true);
                                         buttonElement.addEventListener('click', function (event) {
                                             if (!self.stopSubmit) {
                                                 Object.entries(self.captchaForm).forEach(([form, value]) => {
@@ -282,12 +329,12 @@ if ($block->isCaptchaFrontend()): ?>
 
                     if (result) {
                         var element = document.querySelector(value);
-                        if (!element) return;
+                        if (!element || element.querySelector('.g-recaptcha')) return;
 
                         /**
                          * Create Widget
                          */
-                        var buttonElement = element.querySelector('button[type=button]') || element.querySelector('button[type=submit]');
+                        var buttonElement = element.querySelector('button[type=submit]') || element.querySelector('button[type=button]');
                         var divCaptcha = document.createElement('div');
                         divCaptcha.className = 'g-recaptcha';
                         divCaptcha.id = 'mp_recaptcha_osc';

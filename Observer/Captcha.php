@@ -24,9 +24,8 @@ namespace Mageplaza\GoogleRecaptcha\Observer;
 use Magento\Framework\App\Action\Action;
 use Magento\Framework\App\ActionFlag;
 use Magento\Framework\App\Request\Http;
-use Magento\Framework\App\RequestInterface;
+use Magento\Framework\App\Response\Http as HttpResponse;
 use Magento\Framework\App\Response\RedirectInterface;
-use Magento\Framework\App\ResponseInterface;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
 use Magento\Framework\Message\ManagerInterface;
@@ -39,7 +38,7 @@ use Mageplaza\GoogleRecaptcha\Helper\Data as HelperData;
 class Captcha implements ObserverInterface
 {
     /**
-     * @var ResponseInterface
+     * @var HttpResponse
      */
     protected $_responseInterface;
 
@@ -69,37 +68,29 @@ class Captcha implements ObserverInterface
     protected $redirect;
 
     /**
-     * @var RequestInterface
-     */
-    protected $requestInterface;
-
-    /**
      * Captcha constructor.
      *
      * @param HelperData $helperData
      * @param Http $request
      * @param ManagerInterface $messageManager
      * @param ActionFlag $actionFlag
-     * @param ResponseInterface $responseInterface
+     * @param HttpResponse $responseInterface
      * @param RedirectInterface $redirect
-     * @param RequestInterface $requestInterface
      */
     public function __construct(
         HelperData $helperData,
         Http $request,
         ManagerInterface $messageManager,
         ActionFlag $actionFlag,
-        ResponseInterface $responseInterface,
-        RedirectInterface $redirect,
-        RequestInterface $requestInterface
+        HttpResponse $responseInterface,
+        RedirectInterface $redirect
     ) {
-        $this->_helperData = $helperData;
-        $this->_request = $request;
-        $this->messageManager = $messageManager;
-        $this->_actionFlag = $actionFlag;
+        $this->_helperData        = $helperData;
+        $this->_request           = $request;
+        $this->messageManager     = $messageManager;
+        $this->_actionFlag        = $actionFlag;
         $this->_responseInterface = $responseInterface;
-        $this->redirect = $redirect;
-        $this->requestInterface = $requestInterface;
+        $this->redirect           = $redirect;
     }
 
     /**
@@ -111,31 +102,27 @@ class Captcha implements ObserverInterface
     {
         if ($this->_helperData->isEnabled() && $this->_helperData->isCaptchaFrontend()) {
             $checkResponse = 1;
-            $captcha = false;
+            $captcha       = false;
             if ($this->_request->getFullActionName() === 'wishlist_index_add') {
                 return;
             }
+            $requestPath = $this->getRequestPath();
             foreach ($this->_helperData->getFormPostPaths() as $item) {
-                if ($item !== '' && strpos($this->_request->getRequestUri(), trim($item, ' ')) !== false) {
+                $itemPath = $this->normalizePath($item);
+                if ($itemPath !== '' && strpos($requestPath, $itemPath) !== false) {
                     $checkResponse = 0;
-                    $captcha = $this->_request->getParam('g-recaptcha-response');
-                    // case ajax login
-                    if ($item === 'customer/ajax/login' && !empty($captcha) && $this->_request->isAjax()) {
-                        $formData = HelperData::jsonDecode($this->requestInterface->getContent());
-                        if (array_key_exists('g-recaptcha-response', $formData)) {
-                            $captcha = $formData['g-recaptcha-response'];
-                        } else {
-                            return $this->redirectUrlError(__('Missing required parameters recaptcha!'));
-                        }
+                    $captcha       = $this->_request->getParam('g-recaptcha-response');
+                    if (empty($captcha) && $itemPath === 'customer/ajax/login') {
+                        $captcha = $this->getJsonCaptcha();
                     }
                     if (!empty($captcha)) {
-                        $type = $this->_helperData->getRecaptchaType();
-                        $response = $this->_helperData->verifyResponse($type);
+                        $type     = $this->_helperData->getRecaptchaType();
+                        $response = $this->_helperData->verifyResponse($type, $captcha);
                         if (isset($response['success']) && !$response['success']) {
-                            $this->redirectUrlError($response['message']);
+                            return $this->redirectUrlError($response['message']);
                         }
                     } else {
-                        $this->redirectUrlError(__('Missing required parameters recaptcha!'));
+                        return $this->redirectUrlError(__('Missing required parameters recaptcha!'));
                     }
                 }
             }
@@ -149,28 +136,59 @@ class Captcha implements ObserverInterface
     /**
      * @param string $message
      *
-     * @return array
+     * @return array|void
      */
     public function redirectUrlError($message)
     {
-        if (strpos($this->_request->getRequestUri(), 'customer/ajax/login') !== false
-            || strpos($this->_request->getRequestUri(), 'sociallogin/popup/forgot') !== false
+        $requestPath = $this->getRequestPath();
+        if (strpos($requestPath, 'customer/ajax/login') !== false
+            || strpos($requestPath, 'sociallogin/popup/forgot') !== false
+            || strpos($requestPath, 'sociallogin/popup/create') !== false
         ) {
-            return [
-                'errors' => true,
+            $this->_actionFlag->set('', Action::FLAG_NO_DISPATCH, true);
+            $this->_responseInterface->representJson(HelperData::jsonEncode([
+                'success' => false,
+                'errors'  => true,
+                'error'   => true,
                 'message' => $message
-            ];
-        }
-        if (strpos($this->_request->getRequestUri(), 'sociallogin/popup/create') !== false) {
-            return [
-                'success' > false,
-                'message' => $message
-            ];
+            ]));
+
+            return;
         }
 
         $this->messageManager->getMessages(true);
         $this->messageManager->addErrorMessage($message);
         $this->_actionFlag->set('', Action::FLAG_NO_DISPATCH, true);
         $this->_responseInterface->setRedirect($this->redirect->getRefererUrl());
+    }
+
+    /**
+     * @return string
+     */
+    protected function getJsonCaptcha()
+    {
+        $formData = HelperData::jsonDecode((string) $this->_request->getContent());
+
+        return is_array($formData) && isset($formData['g-recaptcha-response'])
+            ? (string) $formData['g-recaptcha-response']
+            : '';
+    }
+
+    /**
+     * @return string
+     */
+    protected function getRequestPath()
+    {
+        return $this->normalizePath((string) strtok((string) $this->_request->getRequestUri(), '?'));
+    }
+
+    /**
+     * @param string $path
+     *
+     * @return string
+     */
+    protected function normalizePath($path)
+    {
+        return rtrim(strtolower(trim((string) $path)), '/');
     }
 }

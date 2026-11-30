@@ -24,7 +24,7 @@ namespace Mageplaza\GoogleRecaptcha\Observer\Adminhtml;
 use Exception;
 use Magento\Framework\App\Action\Action;
 use Magento\Framework\App\ActionFlag;
-use Magento\Framework\App\RequestInterface;
+use Magento\Framework\App\Request\Http;
 use Magento\Framework\App\ResponseInterface;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
@@ -46,7 +46,7 @@ class Forgot implements ObserverInterface
     /**
      * Request object
      *
-     * @var RequestInterface
+     * @var Http
      */
     protected $_request;
 
@@ -74,7 +74,7 @@ class Forgot implements ObserverInterface
      * Forgot constructor.
      *
      * @param HelperData $helperData
-     * @param RequestInterface $httpRequest
+     * @param Http $httpRequest
      * @param ManagerInterface $messageManager
      * @param ResponseInterface $responseInterface
      * @param ActionFlag $actionFlag
@@ -82,7 +82,7 @@ class Forgot implements ObserverInterface
      */
     public function __construct(
         HelperData $helperData,
-        RequestInterface $httpRequest,
+        Http $httpRequest,
         ManagerInterface $messageManager,
         ResponseInterface $responseInterface,
         ActionFlag $actionFlag,
@@ -102,7 +102,7 @@ class Forgot implements ObserverInterface
     public function execute(Observer $observer)
     {
         if ($this->_helperData->isCaptchaBackend()
-            && $this->_request->getParam('g-recaptcha-response') !== null
+            && $this->_request->isPost()
             && (in_array('backend_forgotpassword', $this->_helperData->getFormsBackend(), true))
             && ($this->_helperData->getVisibleKey() !== null && $this->_helperData->getVisibleSecretKey() !== null)
         ) {
