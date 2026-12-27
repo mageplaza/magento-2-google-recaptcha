@@ -336,14 +336,16 @@ class Data extends CoreHelper
     {
         $result['success'] = false;
         $recaptcha         = $recaptcha ?: $this->_request->getParam('g-recaptcha-response');
-        if (empty($recaptcha)) {
+        if (!is_string($recaptcha) || $recaptcha === '') {
             $result['message'] = __('The response parameter is missing.');
 
             return $result;
         }
         try {
-            $recaptchaClass = new ReCaptcha($end === 'visible' ? $this->getVisibleSecretKey() : $this->getInvisibleSecretKey());
-            $resp           = $recaptchaClass->verify($recaptcha, $this->_request->getClientIp());
+            $secret         = (string) ($end === 'visible' ? $this->getVisibleSecretKey() : $this->getInvisibleSecretKey());
+            $clientIp       = $this->_request->getClientIp();
+            $recaptchaClass = new ReCaptcha($secret);
+            $resp           = $recaptchaClass->verify($recaptcha, is_string($clientIp) ? $clientIp : null);
             if ($resp && $resp->isSuccess()) {
                 $result['success'] = true;
             } else {
